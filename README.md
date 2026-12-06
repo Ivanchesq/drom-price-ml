@@ -79,17 +79,17 @@ models/             сюда записывается model.pkl, в Git его �
     .\.venv\Scripts\python -m uvicorn src.api:app --host 127.0.0.1 --port 8000
 
 
-Docker, сервис обучения:
+Docker:
 
-    docker compose up --build train
+    docker compose up --build
 
-MinIO должен быть уже запущен, файл лежит в бакете ml-cars. Команда завершается сама, код выхода 0. В логе есть source=s3://ml-cars/data/drom_2025.csv, mae, rmse, r2 и saved=/app/models/model.pkl. Ключи читаются из .env и в образ не попадают. model.pkl остаётся в Docker volume models.
-
-HTTP API и пример запроса будут в следующей части.
+Сначала сервис train читает S3, обучает Pipeline и сохраняет model.pkl в volume models. После его завершения с кодом 0 поднимается API на порту 8000. Ключи остаются в .env.
 
 Проверка предсказания:
 
     curl.exe -X POST http://localhost:8000/predict -H "Content-Type: application/json" --data-binary "@examples/car.json"
+
+Ответ содержит price_rub.
 
 Остановка:
 
