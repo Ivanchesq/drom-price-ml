@@ -1,0 +1,14 @@
+{
+  "car_name": "Aston Martin Vantage",
+  "year": 2018,
+  "engine_volume": 4.0,
+  "power": 510,
+  "mileage": 18486,
+  "engine_type": "бензин",
+  "transmission": "АКПП",
+  "drive": "задний",
+  "wheel": "левый",
+  "color": "черный",
+  "body_type": "купе",
+  "macro_region": "ЦФО"
+}
