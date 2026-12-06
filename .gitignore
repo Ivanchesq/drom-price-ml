@@ -1,4 +1,5 @@
 .env
+secretkeys.py
 .env.*
 !.env.example
 .venv/

@@ -1,64 +1,57 @@
-# Цена объявления на Дроме
+# **Изначально проект сделан в рамках собственного интереса: предсказание цены объявления на Дроме, затем переведен на данные курса в соответствие с ДЗ.**
 
-Регрессия: по характеристикам машины оценить цену объявления в рублях.
-Данные читаются из S3. Предобработка и модель будут в одном Pipeline.
-Обучение и HTTP API запускаются двумя контейнерами с общим Docker volume.
+
+
+# Цена объявления Airbnb в Лондоне
+
+Регрессия: по характеристикам объявления оценить цену за сутки в фунтах.
+
+Данные читаются из Yandex Object Storage через boto3.
+
+Предобработка и модель собраны в одном sklearn Pipeline.
 
 ## Задача
-Модель - регрессия Ridge.
+Модель — регрессия Ridge.
 
-Выборка делится 80/20, random_state=42.
+Обучение: снимок 2026-03-21.
 
-На тесте считаются MAE, RMSE и R2.
+Метрики MAE, RMSE и R2: снимок 2026-09-17.
+
+Случайное разбиение не используется: один listing_id встречается в нескольких снимках.
 
 Числовые и категориальные признаки обрабатываются по-разному, поэтому нужен ColumnTransformer.
-У названия машины и типа кузова много редких значений, для них one-hot будет ограничен.
-Медиана, масштаб и категории оцениваются только на тренировочной выборке.
+Медиана, масштаб и категории оцениваются только на мартовском снимке.
 
 ## Данные
-Архив объявлений Дрома за 2007–2025 годы:
+Файл курса: s3://mlops26-course-bucket/prepared/listings.csv.
 
-- https://huggingface.co/datasets/zavzyatiy/cars_from_drom.ru_archive_2007-2025
+В таблице 20151 объявление Inside Airbnb London и три снимка: 2026-03-21, 2026-06-19, 2026-09-17.
 
-В обучение попадают объявления с датой размещения в 2025 году, колонка "Дата размещения объявления".
-Архив обрывается на 14 июля 25 года. 
-Полный CSV в Git не хранится. Скрипт подготовки скачает архив, оставит 2025 год и положит файл в S3.
-Код обучения читает только объект из S3 через boto3.
+Колонки: listing_id, snapshot_date, latitude, longitude, accommodates, bathrooms, bedrooms, beds, minimum_nights, neighbourhood_cleansed, property_type, room_type, price.
+В признаки не входят listing_id и snapshot_date. Пропуски заполняется в Pipeline.
 
-Перед обучением отбрасываются цены ниже 50 000 и выше 20 000 000 рублей, год выпуска вне 1980–2026 и пробег вне 0–1 000 000 км.
 ## Настройка S3
 
 Ключи в Git не коммитятся. Код читает их из окружения.
 
-| Переменная | Назначение | Локальный MinIO |
+| Переменная | Назначение | Значение |
 |---|---|---|
-| AWS_ACCESS_KEY_ID | ключ доступа | minioadmin |
-| AWS_SECRET_ACCESS_KEY | секретный ключ | minioadmin |
-| AWS_DEFAULT_REGION | регион | us-east-1 |
-| S3_ENDPOINT_URL | адрес S3 на компьютере | http://localhost:9000 |
-| S3_ENDPOINT_URL_DOCKER | адрес S3 из контейнера обучения | http://host.docker.internal:9000 |
-| S3_BUCKET | бакет | ml-cars |
-| S3_KEY | файл в бакете | data/drom_2025.csv |
+| AWS_ACCESS_KEY_ID | ключ доступа | из выданного файла, только в .env |
+| AWS_SECRET_ACCESS_KEY | секретный ключ | из выданного файла, только в .env |
+| AWS_DEFAULT_REGION | регион | ru-central1 |
+| S3_ENDPOINT_URL | адрес S3 | https://storage.yandexcloud.net |
+| S3_BUCKET | бакет | mlops26-course-bucket |
+| S3_KEY | файл в бакете | prepared/listings.csv |
 
-Файл .env создаётся локально из .env.example и в репозиторий не добавляется.
+Файл .env создаётся локально из .env.example.
+Предварительно скачивать CSV не нужно: ноутбуки и src/train.py читают объект из бакета.
 
-
-Локальное хранилище собирается так:
-
-    docker build -t local-minio docker/minio
-    docker run -d --name minio -p 9000:9000 -p 9001:9001 -e MINIO_ROOT_USER=minioadmin -e MINIO_ROOT_PASSWORD=minioadmin local-minio
-
-Консоль: http://localhost:9001. Дальше скрипт загрузит срез 2025 года в бакет ml-cars:
-
-    .\.venv\Scripts\python scripts\upload_dataset.py
 ## Структура
 
 notebooks/          ноутбуки обучения и Pipeline
 src/                чтение из S3, Pipeline, обучение, FastAPI
-scripts/            срез 2025 года и загрузка в S3
 docker/train/       образ обучения
 docker/api/         образ API
-docker/minio/       локальное S3
 examples/           пример JSON-запроса
 models/             сюда записывается model.pkl, в Git его нет
 
@@ -83,15 +76,14 @@ Docker:
 
     docker compose up --build
 
-Сначала сервис train читает S3, обучает Pipeline и сохраняет model.pkl в volume models. После его завершения с кодом 0 поднимается API на порту 8000. Ключи остаются в .env.
+Сначала сервис train читает s3, обучает Pipeline на снимке 2026-03-21 и сохраняет model.pkl в volume models. Метрики считаются на снимке 2026-09-17. После кода 0 поднимается API на порту 8000. Ключи остаются в .env.
 
 Проверка предсказания:
 
-    curl.exe -X POST http://localhost:8000/predict -H "Content-Type: application/json" --data-binary "@examples/car.json"
+    curl.exe -X POST http://localhost:8000/predict -H "Content-Type: application/json" --data-binary "@examples/listing.json"
 
-Ответ содержит price_rub.
+Ответ содержит price_gbp.
 
 Остановка:
 
     docker compose down
-    docker stop minio
