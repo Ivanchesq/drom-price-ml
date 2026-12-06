@@ -1,0 +1,15 @@
+.env
+.git
+.venv
+venv
+.idea
+.vscode
+notebooks
+examples
+models
+data
+**/__pycache__
+**/*.pyc
+*.pkl
+*.csv
+*.md

@@ -78,9 +78,14 @@ models/             сюда записывается model.pkl, в Git его �
     .\.venv\Scripts\python -m src.train
     .\.venv\Scripts\python -m uvicorn src.api:app --host 127.0.0.1 --port 8000
 
-Docker:
 
-    docker compose up --build
+Docker, сервис обучения:
+
+    docker compose up --build train
+
+MinIO должен быть уже запущен, файл лежит в бакете ml-cars. Команда завершается сама, код выхода 0. В логе есть source=s3://ml-cars/data/drom_2025.csv, mae, rmse, r2 и saved=/app/models/model.pkl. Ключи читаются из .env и в образ не попадают. model.pkl остаётся в Docker volume models.
+
+HTTP API и пример запроса будут в следующей части.
 
 Проверка предсказания:
 
