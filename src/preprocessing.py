@@ -15,46 +15,24 @@ from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
 TARGET = "price"
-LISTED_AT = "listed_at"
-LISTING_YEAR = "2025"
+TRAIN_SNAPSHOT = "2026-03-21"
+TEST_SNAPSHOT = "2026-09-17"
 
-MIN_PRICE = 50_000
-MAX_PRICE = 20_000_000
-MIN_YEAR = 1980
-MAX_YEAR = 2026
-MAX_MILEAGE = 1_000_000
-
-RENAME = {
-    "Название машины": "car_name",
-    "Год": "year",
-    "Дата размещения объявления": "listed_at",
-    "Цена": "price",
-    "Объем двигателя": "engine_volume",
-    "Тип двигателя": "engine_type",
-    "Мощность": "power",
-    "Коробка передач": "transmission",
-    "Привод": "drive",
-    "Пробег": "mileage",
-    "Руль": "wheel",
-    "Цвет": "color",
-    "Тип кузова": "body_type",
-    "Макро-регион": "macro_region",
-}
-
-NUMERIC_FEATURES = ["year", "engine_volume", "power", "mileage"]
-CAR_NAME_FEATURES = ["car_name"]
-BODY_FEATURES = ["body_type"]
-CATEGORICAL_FEATURES = [
-    "engine_type",
-    "transmission",
-    "drive",
-    "wheel",
-    "color",
-    "macro_region",
+NUMERIC_FEATURES = [
+    "latitude",
+    "longitude",
+    "accommodates",
+    "bathrooms",
+    "bedrooms",
+    "beds",
+    "minimum_nights",
 ]
-FEATURE_COLUMNS = (
-    NUMERIC_FEATURES + CAR_NAME_FEATURES + BODY_FEATURES + CATEGORICAL_FEATURES
-)
+CATEGORICAL_FEATURES = [
+    "neighbourhood_cleansed",
+    "property_type",
+    "room_type",
+]
+FEATURE_COLUMNS = NUMERIC_FEATURES + CATEGORICAL_FEATURES
 
 class PrepareColumns(BaseEstimator, TransformerMixin):
 
@@ -65,7 +43,7 @@ class PrepareColumns(BaseEstimator, TransformerMixin):
         frame = X.copy() if isinstance(X, pd.DataFrame) else pd.DataFrame(X)
         for column in NUMERIC_FEATURES:
             frame[column] = pd.to_numeric(frame[column], errors="coerce")
-        for column in CAR_NAME_FEATURES + BODY_FEATURES + CATEGORICAL_FEATURES:
+        for column in CATEGORICAL_FEATURES:
             text = frame[column].astype(str).str.strip()
             text = text.replace({"": pd.NA, "nan": pd.NA, "None": pd.NA, "<NA>": pd.NA})
             frame[column] = text
@@ -98,8 +76,6 @@ def build_pipeline() -> Pipeline:
     preprocessor = ColumnTransformer(
         transformers=[
             ("num", numeric, NUMERIC_FEATURES),
-            ("car", _categorical_pipeline(max_categories=40), CAR_NAME_FEATURES),
-            ("body", _categorical_pipeline(max_categories=25), BODY_FEATURES),
             ("cat", _categorical_pipeline(), CATEGORICAL_FEATURES),
         ],
         remainder="drop",
@@ -155,44 +131,23 @@ def s3_client():
 def load_from_s3() -> pd.DataFrame:
     bucket, key = resolve_bucket_and_key()
     response = s3_client().get_object(Bucket=bucket, Key=key)
-    frame = pd.read_csv(io.BytesIO(response["Body"].read()))
-    return rename_columns(frame)
+    return pd.read_csv(io.BytesIO(response["Body"].read()))
 
 
-def rename_columns(frame: pd.DataFrame) -> pd.DataFrame:
-    present = {source: target for source, target in RENAME.items() if source in frame.columns}
-    return frame.rename(columns=present)
-
-
-def clean_listings(frame: pd.DataFrame) -> pd.DataFrame:
-    data = frame.copy()
-    if LISTED_AT not in data.columns or TARGET not in data.columns:
-        missing = [name for name in (LISTED_AT, TARGET) if name not in data.columns]
-        raise RuntimeError(f"В данных нет колонок: {', '.join(missing)}")
-
-    listed = data[LISTED_AT].astype(str).str.strip()
-    data = data.loc[listed.str.startswith(LISTING_YEAR)].copy()
-
-    price = pd.to_numeric(data[TARGET], errors="coerce")
-    year = pd.to_numeric(data["year"], errors="coerce") if "year" in data.columns else None
-    keep = price.between(MIN_PRICE, MAX_PRICE)
-    if year is not None:
-        keep = keep & (year.isna() | year.between(MIN_YEAR, MAX_YEAR))
-    if "mileage" in data.columns:
-        mileage = pd.to_numeric(data["mileage"], errors="coerce")
-        keep = keep & (mileage.isna() | mileage.between(0, MAX_MILEAGE))
-    data = data.loc[keep].copy()
-    data[TARGET] = price.loc[data.index]
-    return data.reset_index(drop=True)
+def select_snapshot(frame: pd.DataFrame, snapshot_date: str) -> pd.DataFrame:
+    listed = frame["snapshot_date"].astype(str).str.slice(0, 10)
+    part = frame.loc[listed.eq(snapshot_date)].copy()
+    if part.empty:
+        raise RuntimeError(f"Нет строк за {snapshot_date}")
+    return part.reset_index(drop=True)
 
 
 def features_and_target(frame: pd.DataFrame) -> tuple[pd.DataFrame, pd.Series]:
-    cleaned = clean_listings(frame)
-    missing = [column for column in FEATURE_COLUMNS if column not in cleaned.columns]
+    missing = [column for column in FEATURE_COLUMNS + [TARGET] if column not in frame.columns]
     if missing:
         raise RuntimeError(f"В данных нет колонок: {', '.join(missing)}")
-    features = cleaned.loc[:, FEATURE_COLUMNS].copy()
-    target = cleaned[TARGET].astype(float)
+    features = frame.loc[:, FEATURE_COLUMNS].copy()
+    target = frame[TARGET].astype(float)
     return features, target
 
 

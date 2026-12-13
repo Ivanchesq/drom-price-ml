@@ -1,4 +1,4 @@
-"""Обучение Pipeline на объявлениях Drom из S3. Запуск: python -m src.train"""
+"""Обучение Pipeline на объявлениях Airbnb из S3. Запуск: python -m src.train"""
 
 from __future__ import annotations
 
@@ -9,15 +9,17 @@ from pathlib import Path
 import numpy as np
 from dotenv import load_dotenv
 from sklearn.metrics import mean_absolute_error, r2_score, root_mean_squared_error
-from sklearn.model_selection import train_test_split
 
 from src.preprocessing import (
+    TEST_SNAPSHOT,
+    TRAIN_SNAPSHOT,
     build_pipeline,
     features_and_target,
     load_from_s3,
     load_pipeline,
     resolve_bucket_and_key,
     save_pipeline,
+    select_snapshot,
 )
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -41,10 +43,13 @@ def main() -> None:
         print(f"Ошибка чтения S3: {exc}", file=sys.stderr)
         raise SystemExit(1) from exc
 
-    features, target = features_and_target(frame)
-    print(f"rows={len(features)} features={features.shape[1]}", flush=True)
-    x_train, x_test, y_train, y_test = train_test_split(
-        features, target, test_size=0.2, random_state=42
+    train_frame = select_snapshot(frame, TRAIN_SNAPSHOT)
+    test_frame = select_snapshot(frame, TEST_SNAPSHOT)
+    x_train, y_train = features_and_target(train_frame)
+    x_test, y_test = features_and_target(test_frame)
+    print(
+        f"train_rows={len(x_train)} test_rows={len(x_test)} features={x_train.shape[1]}",
+        flush=True,
     )
     pipeline = build_pipeline()
     pipeline.fit(x_train, y_train)

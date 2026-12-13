@@ -16,23 +16,21 @@ MODEL_PATH = Path(os.environ.get("MODEL_PATH", "/app/models/model.pkl"))
 pipeline = None
 
 
-class CarRequest(BaseModel):
-    car_name: str
-    year: float
-    engine_volume: float
-    power: float
-    mileage: float
-    engine_type: str
-    transmission: str
-    drive: str
-    wheel: str
-    color: str
-    body_type: str
-    macro_region: str
+class ListingRequest(BaseModel):
+    latitude: float
+    longitude: float
+    accommodates: int
+    bathrooms: float | None = None
+    bedrooms: float | None = None
+    beds: float | None = None
+    minimum_nights: float | None = None
+    neighbourhood_cleansed: str
+    property_type: str
+    room_type: str
 
 
 class PredictionResponse(BaseModel):
-    price_rub: float
+    price_gbp: float
 
 
 @asynccontextmanager
@@ -44,13 +42,13 @@ async def lifespan(app: FastAPI):
     yield
 
 
-app = FastAPI(title="Drom price", lifespan=lifespan)
+app = FastAPI(title="Airbnb price", lifespan=lifespan)
 
 
 @app.post("/predict", response_model=PredictionResponse)
-def predict(car: CarRequest) -> PredictionResponse:
+def predict(listing: ListingRequest) -> PredictionResponse:
     if pipeline is None:
         raise HTTPException(status_code=503, detail="Модель не загружена")
-    frame = pd.DataFrame([car.model_dump()])[list(FEATURE_COLUMNS)]
+    frame = pd.DataFrame([listing.model_dump()])[list(FEATURE_COLUMNS)]
     price = float(pipeline.predict(frame)[0])
-    return PredictionResponse(price_rub=round(price, 2))
+    return PredictionResponse(price_gbp=round(price, 2))
