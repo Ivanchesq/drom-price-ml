@@ -106,3 +106,10 @@ Docker:
 ## CI
 
 GitHub Actions запускает pytest при push и pull_request. Workflow лежит в .github/workflows/tests.yml. Для проверки надо открыть вкладку Actions в репозитории, гже последний запуск tests должен быть зеленым
+
+## Streamlit
+
+Приложение app.py загружает CSV с предсказаниями, показывает число объектов, статистики и распределение predicted_price. Базовая и новая выборки сравниваются на одинаковых интервалах. Если файл не выбран, используются examples/predictions_baseline.csv и examples/predictions_new.csv. Эти CSV создаёт scripts/make_prediction_samples.py
+
+    .\.venv\Scripts\python scripts\make_prediction_samples.py
+    .\.venv\Scripts\python -m streamlit run app.py****
