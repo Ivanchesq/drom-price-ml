@@ -24,3 +24,6 @@ models/*
 .DS_Store
 Thumbs.db
 *.log
+mlruns/
+mlartifacts/
+mlflow.db
