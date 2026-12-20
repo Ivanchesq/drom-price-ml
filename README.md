@@ -102,3 +102,7 @@ Docker:
 
     .\.venv\Scripts\python -m pip install -r requirements.txt
     .\.venv\Scripts\python -m pytest
+
+## CI
+
+GitHub Actions запускает pytest при push и pull_request. Workflow лежит в .github/workflows/tests.yml. Для проверки надо открыть вкладку Actions в репозитории, гже последний запуск tests должен быть зеленым
