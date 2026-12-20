@@ -94,3 +94,11 @@ Docker:
 
     .\.venv\Scripts\python -m pip install -r requirements.txt
     .\.venv\Scripts\python -m jupyter notebook notebooks/03_mlflow.ipynb
+
+
+## Тесты
+
+Тесты лежат в tests/ и запускаются без S3, без Docker и без полного обучения.
+
+    .\.venv\Scripts\python -m pip install -r requirements.txt
+    .\.venv\Scripts\python -m pytest
