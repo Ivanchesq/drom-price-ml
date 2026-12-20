@@ -87,3 +87,10 @@ Docker:
 Остановка:
 
     docker compose down
+
+## MLflow
+
+Ноутбук notebooks/03_mlflow.ipynb читает данные из S3, обучает 10 вариантов Pipeline и пишет параметры, метрики теста и сам Pipeline в локальный каталог mlflow.db. Сравнение запусков выводится через mlflow.search_runs(). Сервер MLflow не нужен.
+
+    .\.venv\Scripts\python -m pip install -r requirements.txt
+    .\.venv\Scripts\python -m jupyter notebook notebooks/03_mlflow.ipynb
